@@ -1,0 +1,28 @@
+#!/usr/bin/env python3
+"""Copy the module Capitalism Plus runs into work/rebased/, where the lift reads it.
+
+It is one exe (CAPWIN.EXE, MSVC 4.x, linked at 0x00400000) and nothing is
+relocated: the step exists so the layout matches the multi-module recomps.
+
+    py -3 tools/rebase.py            # game/ -> work/rebased/
+"""
+import os
+import shutil
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+
+# module -> base. Keep in step with src/runtime/host.c.
+MODULES = {'CAPWIN.EXE': 0x00400000}
+
+
+def main():
+    out = os.path.join(ROOT, 'work', 'rebased')
+    os.makedirs(out, exist_ok=True)
+    for name in MODULES:
+        shutil.copyfile(os.path.join(ROOT, 'game', name), os.path.join(out, name))
+        print(name)
+
+
+if __name__ == '__main__':
+    main()
