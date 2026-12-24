@@ -10,7 +10,7 @@ from softdd's surface, never a screen read.
 | Plays | The tutorial's first page, a new game on a generated map, a scenario, building a store, setting up and linking units, a supplier at a seaport, sales, reports, settings, typing a name |
 | Saves | Saving and loading, from the game and from the main menu; the date, the cash and the store come back as they were |
 | Quits | From the main menu, exit code 0 |
-| Pace | A day takes what the Speed menu says, to 3 ms (below) |
+| Pace | A day takes what the Speed menu says, within 5 ms (below) |
 | Sound | The clicks, the news and the speech through DirectSound, metered; the disc's eight music tracks from its image |
 | Window | pcrecomp's presenter: resizing, F10-F12, `--classic`. The pointer is exact at three window sizes (below) |
 | Lift | 5,246 functions, 0 errors, 0 unimplemented instructions, 53 files |
@@ -40,9 +40,15 @@ date.
 
 | Speed | Manual | Measured | Range |
 |---|---|---|---|
-@PACE@
+| Slowest | 6 s | 6.001 s | 6.001 to 6.002 |
+| Slow | 3 s | 3.002 s | 3.001 to 3.002 |
+| Normal | 1 s | 1.001 s | 1.000 to 1.003 |
+| Fast | 0.5 s | 0.502 s | 0.500 to 0.503 |
+| Fastest | "maximum" | 0.034 s | 0.003 to 0.039 |
 
-Those are 3 to 19 days each, and 150 at Fastest, in one run.
+Those are 3 to 19 days each, and 150 at Fastest, in one run. A longer one at
+Normal went through 239 days, eight months: 1.002 s each, 0.998 to 1.005, with
+five music tracks one after another.
 
 "Fastest" has no delay in the game: a day is as long as its work takes. That
 was 1.6 ms, 640 days a second. The host makes it at least 33 ms
@@ -57,6 +63,14 @@ were the exact pixel, in `--classic` too.
 
 The hidden desktop has no Direct3D swap chain, so there the presenter drew with
 GDI. What it looks like with Direct3D was not seen for this game.
+
+## Two stops, once
+
+In one early run the game stood still for some 15 seconds, twice, at the start of
+a music track, and the music with it. It most likely waited for the test
+machine's disk: the music was read as it played, under a lock the game's own CD
+calls need. The host now reads the music's file once at the start, and it did
+not happen again, in runs of up to ten minutes. The cause was not proven.
 
 ## Not tried
 
