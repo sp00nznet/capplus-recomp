@@ -107,6 +107,15 @@ different on each of the 44 days, was the same in all three.
 
 ![The wider map](img/wide.png)
 
+## The controller
+
+On a test machine's desktop, with a stand-in `xinput1_4.dll` for the Xbox
+driver: the left stick moved the pointer and A clicked through to a new game;
+X stopped the clock, and Y, LB, RB and RT set normal, slow, fast and fastest;
+D-pad up opened the stock market and B closed it; LT zoomed; D-pad down opened
+the settings. With `x = MOUSE1` and `a = NONE` in `controller.ini`, X clicked
+and A did nothing. Start, Back and D-pad left and right were not checked.
+
 ## Not tried
 
 - A person's hand on the mouse, and a person's ear.
