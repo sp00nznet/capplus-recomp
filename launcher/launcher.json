@@ -1,0 +1,17 @@
+{
+  "title": "Capitalism Plus",
+  "repo": "sp00nznet/capplus-recomp",
+  "accent": "#b8a040",
+  "note": {
+    "default": "The build takes a few minutes and about 1.5 GB. Python (with pefile and capstone) and the Visual Studio 2022 Build Tools (about 3 GB) are installed if they are missing. Choose the folder holding the .cue and .bin files of your Capitalism Plus CD: the music is on the disc's audio tracks. An .iso, or the CD's files, work too, without that music."
+  },
+  "game": {
+    "name": "Capitalism Plus (CD)",
+    "files": ["CAPWIN.EXE|*.cue|*.iso"]
+  },
+  "sources": [{ "repo": "sp00nznet/pcrecomp", "ref": "main", "dir": "pcrecomp" }],
+  "setup": {
+    "default": ["cmd", "/c", "Setup.cmd", "-Yes", "-Disc", "{game}"]
+  },
+  "play": "Capitalism Plus.lnk"
+}

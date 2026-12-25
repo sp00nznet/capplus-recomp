@@ -31,6 +31,7 @@
 int         softdd_headless;
 int         softdd_presenter;   /* pcrecomp's presenter has the window (window.c) */
 volatile LONG softdd_frames;
+int (*softdd_width)(void);
 
 #define UNIMPL(what) do { static int once; if (!once++) \
     fprintf(stderr, "[softdd] unimplemented: %s\n", what); } while (0)
@@ -132,6 +133,7 @@ static void surf_pixfmt(Surf* s, DDPIXELFORMAT* pf) {
 }
 
 static Surf* surf_new(int w, int h, DWORD caps) {
+    if (w == 640) w += SOFTDD_SPARE_W;
     Surf* s = (Surf*)calloc(1, sizeof *s);
     s->lpVtbl = &surf_vt;
     s->v3 = &surf3_vt;
@@ -178,9 +180,12 @@ static DWORD WINAPI shot_writer(LPVOID p) {
     free(t);
     return 0;
 }
+static int width(Surf* s) { return softdd_width && s->w > 640 ? softdd_width() : s->w; }
+
 static void write_shot(Surf* s) {
     BITMAPINFO* bi = bmi_of(s);
-    DWORD hsize = sizeof(BITMAPINFOHEADER) + (s->bpp == 8 ? 256 * 4 : 12), size = (DWORD)s->pitch * s->h;
+    int row = width(s) * (s->bpp / 8);             /* 640 or 832: a whole number of dwords */
+    DWORD hsize = sizeof(BITMAPINFOHEADER) + (s->bpp == 8 ? 256 * 4 : 12), size = (DWORD)row * s->h;
     BITMAPFILEHEADER fh = { 0x4D42, sizeof fh + hsize + size, 0, 0, sizeof fh + hsize };
     shot_t* t = (shot_t*)malloc(sizeof *t + fh.bfSize);
     if (!t) return;
@@ -188,7 +193,8 @@ static void write_shot(Surf* s) {
     lstrcpynA(t->path, g_shot_path, MAX_PATH);
     memcpy(t->bytes, &fh, sizeof fh);
     memcpy(t->bytes + sizeof fh, bi, hsize);
-    memcpy(t->bytes + sizeof fh + hsize, s->bits, size);
+    ((BITMAPINFOHEADER*)(t->bytes + sizeof fh))->biWidth = width(s);
+    for (int y = 0; y < s->h; y++) memcpy(t->bytes + sizeof fh + hsize + y * row, s->bits + y * s->pitch, row);
     CloseHandle(CreateThread(NULL, 0, shot_writer, t, 0, NULL));
 }
 
@@ -207,7 +213,7 @@ static int show(Surf* s) {
     if (s->bpp == 8)
         for (int i = 0; i < 256; i++)
             pal[i] = e ? (uint32_t)e[i].peRed << 16 | (uint32_t)e[i].peGreen << 8 | e[i].peBlue : (uint32_t)i * 0x010101u;
-    present_frame f = { s->bits, s->w, s->h, s->bpp, s->pitch, pal, 0, 0 };
+    present_frame f = { s->bits, width(s), s->h, s->bpp, s->pitch, pal, 0, 0 };
     /* The game's floating point is the game's: whatever Direct3D leaves in the
      * x87 and SSE control words is put back. */
     unsigned int fp = _control87(0, 0);

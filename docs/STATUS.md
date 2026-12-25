@@ -64,14 +64,6 @@ were the exact pixel, in `--classic` too.
 The hidden desktop has no Direct3D swap chain, so there the presenter drew with
 GDI. What it looks like with Direct3D was not seen for this game.
 
-## Two stops, once
-
-In one early run the game stood still for some 15 seconds, twice, at the start of
-a music track, and the music with it. It most likely waited for the test
-machine's disk: the music was read as it played, under a lock the game's own CD
-calls need. The host now reads the music's file once at the start, and it did
-not happen again, in runs of up to ten minutes. The cause was not proven.
-
 ## Not tried
 
 - A person's hand on the mouse, and a person's ear.

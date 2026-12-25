@@ -27,7 +27,10 @@
 #include "present/present_int.h"   /* present_fit */
 
 static void set_mute(int on) { native32_session_mute(on); }
+static void game_menu(void* m);
+static void game_command(int id);
 present_hooks present_title = { .name = "Capitalism Plus", .section = "display", .scale = PRESENT_SHARP, .mute = set_mute,
+                                .menu = game_menu, .command = game_command,
                                 .game_keys = PRESENT_KEY_F9 };   /* the game's: the next player */
 
 /* The controller: the game is played with the mouse, so the pad is one. */
@@ -39,6 +42,16 @@ static const char k_pad_ini[] =
     "pointer_speed = 1\n"
     "a = MOUSE1\n"
     "b = MOUSE2\n"
+    "x = Q\n"            /* the clock: stop, normal, slow, fast, fastest */
+    "y = R\n"
+    "lb = E\n"
+    "rb = T\n"
+    "rt = Y\n"
+    "lt = Z\n"           /* the regional map, near or far */
+    "dpad_left = F5\n"   /* the firm before, after */
+    "dpad_right = F6\n"
+    "dpad_up = F7\n"     /* the stock market */
+    "dpad_down = D\n"    /* the game's settings */
     "start = ENTER\n"
     "back = ESCAPE\n";
 
@@ -57,9 +70,10 @@ static DWORD g_watchdog_s;
 static int g_fps, g_classic, g_scripted;
 
 /* ---- the log ----------------------------------------------------------------
- * A write to a file can block for seconds on a busy disk, and the game's timer
- * thread, which plays the notes, prints. So a line goes to memory here and a
- * thread of its own writes it out. */
+ * A write to a file can block for 15 seconds on a test machine's busy disk. So a
+ * line goes to memory here and a thread of its own writes it out, past stdout:
+ * what the toolkit prints there (mcicd32, holding the lock the music plays under)
+ * stays in stdout's own buffer until the end (main's setvbuf). */
 #include <stdarg.h>
 static struct { volatile LONG full; char t[400]; } g_log[256];
 static volatile LONG g_log_in;
@@ -77,7 +91,9 @@ static void log_flush(void) {
     static volatile LONG busy;
     if (InterlockedExchange(&busy, 1)) return;
     for (; g_log[g_log_out & 255].full; g_log_out++) {
-        fputs(g_log[g_log_out & 255].t, stdout);
+        const char* t = g_log[g_log_out & 255].t;
+        DWORD n;
+        WriteFile(GetStdHandle(STD_OUTPUT_HANDLE), t, (DWORD)strlen(t), &n, NULL);
         InterlockedExchange(&g_log[g_log_out & 255].full, 0);
     }
     InterlockedExchange(&busy, 0);
@@ -265,8 +281,74 @@ static HWND WINAPI cp_GetForegroundWindow(void) { return softdd_headless || g_hi
  * kept here and the cursor hidden over the picture only. */
 static volatile LONG g_cursor;
 static int WINAPI cp_ShowCursor(BOOL on) { return (int)(on ? InterlockedIncrement(&g_cursor) : InterlockedDecrement(&g_cursor)); }
+/* ---- the wide view ---------------------------------------------------------
+ * The game is drawn for 640x480: some 3,000 constants place its panels. Its
+ * city map is the exception. It is an object with its own rectangle, and
+ * drawing, scroll bars, mouse and the outline on the regional map all follow
+ * that. It stands against the right edge, so --wide (or F10) makes it six cells
+ * wider, 15 instead of 9, on a screen of 832x480, nearly 16:9. The rest of the
+ * new strip is the game's own panel texture. A menu before the game is 640 wide
+ * as ever. */
+#define CITY_MAP     0x004A5264u   /* the object, a pointer */
+#define PLAYER_NO    0x004A7829u   /* the player's corporation, a word: 0 outside a game */
+#define VGA          0x004A53B0u   /* the game's screen object */
+#define VGA_TILE     0x0042E840u   /* its panel texture over x1, y1, x2, y2 */
+#define BACK_SURFACE 0x004A53F9u
+#define NOT_DRAWING  0x004A527Cu
+static int g_wide, g_wide_next;
+static int shown_w(void) { return g_wide && MEM16(PLAYER_NO) ? 640 + SOFTDD_SPARE_W : 640; }
+static void widen_map(void) {
+    uint32_t m = MEM32(CITY_MAP);
+    if (!m || MEM32(m + 0x38) != 0x144 || MEM32(m + 0x40) != 0x277 || MEM32(m + 0x58) != 288) {
+        fprintf(stderr, "[wide] the city map is not where it should be: 640x480\n");
+        g_wide = 0;
+        return;
+    }
+    MEM32(m + 0x40) += SOFTDD_SPARE_W;    /* the frame's right edge */
+    MEM32(m + 0x50) += SOFTDD_SPARE_W;    /* the cells' */
+    MEM32(m + 0x58) += SOFTDD_SPARE_W;    /* the cells' width */
+}
+/* F10. The game sizes its map once, as it starts. */
+enum { ID_WIDE = 1 };
+static void game_menu(void* m) {
+    if (g_classic) return;
+    AppendMenuA((HMENU)m, MF_STRING | (g_wide_next ? MF_CHECKED : 0), ID_WIDE,
+                g_wide_next == g_wide ? "Wider city map (from the next start)" : "Wider city map (start the game again)");
+}
+static void game_command(int id) {
+    if (id == ID_WIDE) present_ini_set_int(present_title.section, "wide", g_wide_next = !g_wide_next);
+}
+static void tile(int x1, int y1, int x2, int y2) {
+    uint32_t a[4] = { (uint32_t)x1, (uint32_t)y1, (uint32_t)x2, (uint32_t)y2 };
+    mach_enter();                        /* first: it puts the thread's registers back */
+    g_ecx = VGA;
+    native32_call_guest(VGA_TILE, 4, a);
+    mach_leave();
+}
+/* The game has drawn its 640-pixel screen when the dark line of its right edge
+ * is back at x = 639. Then the edge moves to 831 and the texture follows. */
+static void wide_strip(void) {
+    Surf* s = softdd_surf((void*)(uintptr_t)MEM32(BACK_SURFACE));
+    static uint8_t right[480][4], top[3], bottom[3];
+    if (shown_w() == 640 || !s || s->w < 832 || MEM32(NOT_DRAWING)) return;
+#define PX(x, y) s->bits[(y) * s->pitch + (x)]
+    int stone = 0;                       /* speckled, so not a black screen */
+    for (int y = 8; y < 20; y++) {
+        if (PX(639, y) != PX(639, 7) || PX(639, y + 440) != PX(639, 7)) return;
+        stone += PX(634, y) != PX(634, 7);
+    }
+    if (!stone || PX(600, 0) == PX(639, 7)) return;
+    for (int y = 0; y < 480; y++) memcpy(right[y], &PX(636, y), 4);
+    for (int k = 0; k < 3; k++) top[k] = PX(600, k), bottom[k] = PX(600, 477 + k);
+    tile(632, 0, 831, 27);
+    tile(824, 28, 831, 239);
+    tile(632, 240, 831, 479);
+    for (int k = 0; k < 3; k++) memset(&PX(632, k), top[k], 200), memset(&PX(632, 477 + k), bottom[k], 200);
+    for (int y = 0; y < 480; y++) memcpy(&PX(829, y), right[y < 28 || y > 239 ? y : 20] + 1, 3);
+#undef PX
+}
 static void picture(present_rect* r) {   /* where it is in the client area */
-    present_frame f = { NULL, 640, 480, 8, 640, NULL, 0, 0 };
+    present_frame f = { NULL, shown_w(), 480, 8, 832, NULL, 0, 0 };
     int w, h;
     present_client(&w, &h);
     present_fit(w, h, &f, g_present.scale, r);
@@ -346,6 +428,7 @@ static volatile LONG g_pumps, g_msgs, g_last_msg;
 static BOOL WINAPI cp_PeekMessageA(LPMSG m, HWND w, UINT lo, UINT hi, UINT rm) {
     for (;;) {
         InterlockedIncrement(&g_pumps);
+        if (g_wide) wide_strip();
         if (softdd_flush() && !g_game_proc) window_taken();
         if (g_fps) day_log();
         BOOL r = PeekMessageA(m, w, lo, hi, rm);
@@ -364,7 +447,11 @@ static BOOL WINAPI cp_PeekMessageA(LPMSG m, HWND w, UINT lo, UINT hi, UINT rm) {
  * makes one inside every paint and draws at once, so it would never end. */
 static BOOL WINAPI cp_InvalidateRect(HWND w, const RECT* r, BOOL erase) { return InvalidateRect(w, r, erase); }
 
-static HRESULT WINAPI cp_DirectDrawCreate(GUID* g, void** out, IUnknown* u) { (void)g; (void)u; return softdd_create(out); }
+static HRESULT WINAPI cp_DirectDrawCreate(GUID* g, void** out, IUnknown* u) {
+    (void)g; (void)u;
+    if (g_wide) widen_map();
+    return softdd_create(out);
+}
 
 /* ---- diagnostics ------------------------------------------------------------ */
 void recomp_not_lifted(uint32_t va) {
@@ -464,21 +551,6 @@ static DWORD WINAPI watchdog(LPVOID unused) {
     return 0;
 }
 
-/* The music's file, read once into the system's cache: cdda.c reads it as it
- * plays, under the lock the game's own CD calls wait for, so a disk that is
- * slow to answer stops the game with the music. */
-static DWORD WINAPI warm_music(LPVOID dir) {
-    static char p[MAX_PATH], b[1 << 20];
-    DWORD n;
-    _snprintf(p, sizeof p - 1, "%s\\music.bin", (const char*)dir);
-    HANDLE h = CreateFileA(p, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN, NULL);
-    if (h == INVALID_HANDLE_VALUE) return 0;
-    while (ReadFile(h, b, sizeof b, &n, NULL) && n) {}
-    CloseHandle(h);
-    say("[cdaudio] the music is in memory at %.1f s\n", secs());
-    return 0;
-}
-
 static DWORD WINAPI fps_thread(LPVOID unused) {
     (void)unused;
     for (LONG last = 0, lp = 0;;) {
@@ -507,7 +579,7 @@ static void mouse(UINT m, int x, int y) {
     if (g_game_proc) {
         present_rect r;
         picture(&r);
-        x = r.left + (2 * x + 1) * (r.right - r.left) / (2 * 640);
+        x = r.left + (2 * x + 1) * (r.right - r.left) / (2 * shown_w());
         y = r.top + (2 * y + 1) * (r.bottom - r.top) / (2 * 480);
     } else g_cur_x = x, g_cur_y = y;
     if (g_wnd) PostMessageA(g_wnd, m, b, MAKELPARAM(x, y));
@@ -565,6 +637,11 @@ static void run_line(char* l) {
         for (unsigned i = 0; i < n && i < 16 && readable(a + 4 * i); i++) sprintf(b + strlen(b), " %08X", MEM32(a + 4 * i));
         say("[peek] %.2f s: %08X:%s\n", secs(), a, b);
     }
+    else if (!strcmp(op, "dump") && sscanf(r, "%x %x %n", &a, &n, &x) == 2) {
+        FILE* h = fopen(r + x, "wb");
+        if (h && readable(a) && readable(a + n - 1)) fwrite((void*)(uintptr_t)ADDR(a), 1, n, h);
+        if (h) fclose(h);
+    }
     else if (!strcmp(op, "until") && sscanf(r, "%x %1[=<>] %i %lf", &a, o, &x, &t) == 4) {
         for (double end = secs() + t;; Sleep(20)) {
             int v = readable(a) ? (int)MEM32(a) : 0;
@@ -602,6 +679,7 @@ static DWORD WINAPI script_thread(LPVOID unused) {
 
 static int hocp_main(int argc, char** argv) {
     const char *game = "game", *cd = NULL;
+    char yes[8] = "0";
     int run = 0;
     setvbuf(stderr, NULL, _IONBF, 0);
     setvbuf(stdout, NULL, _IONBF, 0);
@@ -609,9 +687,12 @@ static int hocp_main(int argc, char** argv) {
         int rc;
         if (!strcmp(argv[i], "--headless") && (rc = native32_headless()) >= 0) return rc;
     }
+    setvbuf(stdout, NULL, _IOFBF, 1 << 16);         /* the log, above */
     for (int i = 1; i < argc; i++) if (!strcmp(argv[i], "--classic")) g_classic = 1;
     if (g_classic) present_title.section = "classic", present_title.scale = PRESENT_INTEGER;   /* settings of its own */
     present_load_settings();
+    softdd_width = shown_w;
+    if (!g_classic) present_ini_get(present_title.section, "wide", "0", yes, sizeof yes), g_wide = g_wide_next = atoi(yes);
     for (int i = 1; i < argc; i++) {
         const char* a = argv[i];
         int more = i + 1 < argc, n = recomp_trace_arg(argc, argv, i);
@@ -633,16 +714,19 @@ static int hocp_main(int argc, char** argv) {
             native32_redirect("HeapSize", (void*)cp_HeapSize);
         }
         else if (!strcmp(a, "--present")) g_hidden = 1;
+        else if (!strcmp(a, "--wide")) g_wide = 1;
+        else if (!strcmp(a, "--narrow")) g_wide = 0;
         else if (!strcmp(a, "--fastest") && more) g_fastest_ms = atoi(argv[++i]);
         else if (!strcmp(a, "--native-trace")) native32_trace_native = 1;
         else {
             printf("usage: capplus --run [--game game] [--cd DISC.CUE] [--classic] [--scale NAME] [--look natural|vivid]\n"
-                   "       [--fullscreen] [--windowed] [--no-pad] [--fastest MS]\n"
+                   "       [--wide] [--fullscreen] [--windowed] [--no-pad] [--fastest MS]\n"
                    "       [--headless [--present]] [--watchdog S] [--log] [--script FILE] [--mailbox FILE] [--native-trace] [--guard]\n");
             recomp_trace_help();
             return !strcmp(a, "--help") || !strcmp(a, "-h") ? 0 : 1;
         }
     }
+    if (g_classic) g_wide = 0;
     char exe_full[MAX_PATH], line[MAX_PATH + 32], cue[MAX_PATH];
     LARGE_INTEGER f;
     QueryPerformanceFrequency(&f);
@@ -675,7 +759,6 @@ static int hocp_main(int argc, char** argv) {
         { "ShowCursor", (void*)cp_ShowCursor }, { "InvalidateRect", (void*)cp_InvalidateRect },
     };
     for (int i = 0; i < (int)(sizeof redir / sizeof redir[0]); i++) native32_redirect(redir[i].name, redir[i].fn);
-    if (!cd) CreateThread(NULL, 0, warm_music, g_game_dir, 0, NULL);
     native32_cdaudio(cue);          /* the music; it says so when there is no CUE */
     _snprintf(line, sizeof line - 1, "\"%s\"", exe_full);
     line[sizeof line - 1] = 0;
