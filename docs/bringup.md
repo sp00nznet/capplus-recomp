@@ -74,3 +74,19 @@ copied whole to the primary about every 33 ms (`0x40CAB0`). The function
 invalidates its window and paints it at once. On native32's headless desktop
 every invalidate posts a `WM_PAINT`, whose handler does the same again, without
 end: the host answers `InvalidateRect` with the plain one.
+
+For the wider city map the back buffer is 832 wide in every mode, and the
+drawing code compares with constants instead of the surface's width. So
+`tools/rebase.py` raises those 33 numbers, 640 and 639, to 832 and 831 in the
+copy that is lifted. Nothing draws past 640 unless something is put there. The
+map's object is at `[0x4A5264]`; `widen_map` in `src/runtime/host.c` moves its
+right edge, and `wide_strip` fills the room under it with the game's own tile
+function.
+
+## Fifteen seconds without a picture
+
+Now and then the game stood still for up to 15 seconds as the music went from
+one track to the next. The toolkit's CD code prints a line there while it holds
+the music's lock, and with standard output going to a file on a busy disk that
+print waited. The host's standard output is buffered now, and its own log is
+written by a thread of its own.

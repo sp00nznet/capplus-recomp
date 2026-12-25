@@ -10,8 +10,8 @@ own CD audio, played from its image. No emulator, and the binary is not patched.
 
 ## Status
 
-**In game.** The tutorial with its speech, new games, scenarios, building,
-buying and selling, reports, saving, loading and quitting work, and the days
+**In game.** The tutorial with its speech, new games, scenarios, the map
+editor, stores, farms and factories, the stock market, reports, saving, loading and quitting work, and the days
 pass at the speeds the manual gives. It was played by script so far, not by
 hand. See **[docs/STATUS.md](docs/STATUS.md)** for what was measured and what
 was not tried.
@@ -47,7 +47,7 @@ build.cmd                    # build\capplus.exe
 build\capplus.exe --run
 ```
 
-This needs an up-to-date pcrecomp `main` (23 December 2026 or later); Setup
+This needs an up-to-date pcrecomp `main` (24 December 2026 or later); Setup
 checks, and says so if yours is older.
 
 ## Playing
@@ -71,7 +71,25 @@ tutorial.
 **The window** opens at the largest whole multiple of 640x480 that fits and can
 be resized; F10 has the scaling, the sound's Mute and the controller, and keeps
 them in `capplus.ini` beside the program. `--classic` is the game's own
-640x480. The game stops while another window is in front, as it always did.
+640x480 and nothing added. The game stops while another window is in front, as it always did.
+
+**A wider city map**: *Wider city map* in F10's menu, or `--wide`, shows 15
+columns of the city instead of 9 from the next start. It is the game's own
+drawing, not a stretch, and changes nothing in the simulation.
+
+![The wider city map](docs/img/wide.png)
+
+**An Xbox controller** works from the start:
+
+| | |
+|---|---|
+| Left stick | The pointer |
+| A, B | Left and right click |
+| X, Y, LB, RB, RT | Stop, normal, slow, fast, fastest |
+| D-pad left, right, up, down | Previous firm, next firm, stock market, settings |
+| LT, Start, Back | Zoom, Enter, Escape |
+
+F10 turns it off or opens `controller.ini`, where each button can be changed.
 
 - Saved games are in `game\`, as `.SAV` files.
 - "Fastest" is 30 days a second at most. `--fastest 0` is the original's: as

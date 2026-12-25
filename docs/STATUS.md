@@ -1,18 +1,21 @@
 # Status
 
 Updated 2026-12-24. Everything here was driven by script, muted, on a hidden
-desktop of a test machine. Every image is the game's own 640x480 frame, taken
-from softdd's surface, never a screen read.
+desktop of a test machine, or for the window and the controller on a test
+machine's visible desktop. The images are the game's own frames, taken from
+softdd's surface, except the one of fullscreen.
 
 | | |
 |---|---|
 | Boots | The logos, the title, the main menu. A first start goes straight into the tutorial, as the original does |
-| Plays | The tutorial's first page, a new game on a generated map, a scenario, building a store, setting up and linking units, a supplier at a seaport, sales, reports, settings, typing a name |
+| Plays | The tutorial's first page, a new game on a generated map, a scenario, building a store, setting up and linking units, a supplier at a seaport, sales, reports, settings, typing a name; the map editor, farms, factories, the stock market (below) |
 | Saves | Saving and loading, from the game and from the main menu; the date, the cash and the store come back as they were |
 | Quits | From the main menu, exit code 0 |
 | Pace | A day takes what the Speed menu says, within 5 ms (below) |
 | Sound | The clicks, the news and the speech through DirectSound, metered; the disc's eight music tracks from its image |
-| Window | pcrecomp's presenter: resizing, F10-F12, `--classic`. The pointer is exact at three window sizes (below) |
+| Window | pcrecomp's presenter: resizing, F10-F12, `--classic`, seen on a desktop. The pointer is exact at three window sizes (below) |
+| Wider map | `--wide`: 15 columns of the city instead of 9, drawn by the game (below) |
+| Controller | The stick is the pointer; tried with a stand-in for the Xbox driver (below) |
 | Lift | 5,246 functions, 0 errors, 0 unimplemented instructions, 53 files |
 | Build | netlab farm, clang-cl /O1, 24 s cold |
 
@@ -32,6 +35,20 @@ from softdd's surface, never a screen read.
 ![A seaport's goods](img/seaport.png) ![The store, selling](img/store.png)
 ![The product report](img/product-report.png) ![Two saved games](img/saves.png)
 ![A scenario](img/scenario.png)
+
+## Farms, factories, stocks, the map editor
+
+- **A farm** with cattle and sheep: raising, processing, and leather and wool in
+  its stock.
+- **A factory** that buys the farm's wool and makes and sells sweaters. The
+  Manufacturer's Guide opens.
+- **The stock market**: $4.75 million for 5% of a rival took its price from
+  $10.06 to $11.06; a rival's owner bought too; selling took it down again.
+- **The map editor**: a map of all grassland, painted sea and mountains, a city
+  added with a typed name, and a game started on it. The editor refuses a city
+  on uneven land, as it should.
+
+![The map editor](img/map-editor.png) ![Buying stock](img/stocks.png)
 
 ## The pace
 
@@ -61,19 +78,43 @@ pixels of the game in a window of 640x480, 1280x720 and 900x900, through the
 presenter's mapping, and the game's own idea of the pointer read back: all six
 were the exact pixel, in `--classic` too.
 
-The hidden desktop has no Direct3D swap chain, so there the presenter drew with
-GDI. What it looks like with Direct3D was not seen for this game.
+On a test machine's desktop (1280x800, Direct3D 11 on Microsoft's software
+renderer) the window was looked at in all five scalings, resized with black
+bars, and in fullscreen by F11 and back by Alt+Enter; F10's menu opens in both,
+and a restart keeps what was set. Real mouse clicks land on the exact pixel in
+fullscreen with the wider map too. With another window in front the clock stops,
+and the next day comes when the game is in front again.
+
+![Fullscreen, with the wider map](img/fullscreen.png)
+
+## The wider city map
+
+The game cannot simply be given a bigger screen: about 200 functions place its
+panels with some 3,000 fixed numbers for 640x480. The city map is the exception.
+It is an object with its own rectangle, and its drawing, its scroll bars, its
+mouse and the outline in the regional map all follow that rectangle.
+
+`--wide`, or *Wider city map* in F10's menu, makes the screen 832x480 while a
+game is on (16:9 or nearly) and that rectangle 192 pixels wider: 15 columns of the city, not 9.
+Everything else stays where it was, and the room under the map is filled with
+the game's own stone. The menus and windows outside a game stay 640x480. Two
+things in the original had to change for it: the drawing code's checks against
+the right edge (33 numbers, in `tools/rebase.py`) and the map's rectangle.
+
+The simulation is the same. One saved game was run for 44 days at Fast with the
+map as it was, wider, and with `--classic`; the cash of all the rivals together,
+different on each of the 44 days, was the same in all three.
+
+![The wider map](img/wide.png)
 
 ## Not tried
 
 - A person's hand on the mouse, and a person's ear.
-- The window on a visible desktop: fullscreen, the scaling, F10's menu, and what
-  happens when another window comes to the front.
-- A controller.
+- A real controller: the tests used a stand-in for the Xbox driver.
+- A graphics card: the test machines draw Direct3D in software.
 - The tutorial after its first page, scenarios to their end, multiplayer (hot
-  seat), the map editor, the Hall of Fame with an entry.
-- Factories, farms, mines, research, advertising and the stock market from the
-  player's side.
+  seat), the Hall of Fame with an entry.
+- Mines, logging, oil, research and advertising from the player's side.
 - The CD itself in a drive. `tools/unpack.py` was tried with the `.cue`, an
   `.iso` and a folder: the same 1,025 files each time, the music only from the `.cue`.
 

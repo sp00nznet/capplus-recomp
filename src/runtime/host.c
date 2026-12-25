@@ -62,6 +62,7 @@ static const char k_pad_ini[] =
 #define GAME_DELAY   0x004A6614u   /* a game day in ms by the Speed menu: -1 frozen, 0 "Fastest" */
 #define GAME_DATE    0x004A7854u   /* the date, a day number */
 #define CORP_PLAYER  0x004A782Fu   /* the player's corporation */
+#define CORPS        0x004A780Cu   /* the corporations: how many, bytes each, ..., the pointers at +13 */
 #define CORP_CASH    0x18Au        /* a float in a corporation */
 
 static native32_module_t g_mods[] = { { EXE_NAME, EXE_BASE } };
@@ -379,7 +380,7 @@ static LRESULT CALLBACK game_side(HWND h, UINT m, WPARAM wp, LPARAM lp) {
     return r;
 }
 /* The presenter has just taken the window. The first time it opens at a whole
- * multiple of 640x480, the largest that fits; --classic, at the game's size. */
+ * multiple of 640x480 (832x480 with the wider map), the largest that fits; --classic, at the game's size. */
 static void window_taken(void) {
     char at[64];
     g_game_proc = (WNDPROC)present_swap_game_proc((void*)game_side);
@@ -387,22 +388,32 @@ static void window_taken(void) {
     present_ini_get(present_title.section, "window", "", at, sizeof at);
     if (at[0] || g_present.fullscreen) return;
     MONITORINFO mi = { sizeof mi };
-    int k = 1;
+    int k = 1, w = g_wide ? 640 + SOFTDD_SPARE_W : 640;
     GetMonitorInfoA(MonitorFromWindow(g_wnd, MONITOR_DEFAULTTONEAREST), &mi);
     for (RECT r; !g_classic; k++) {
-        SetRect(&r, 0, 0, 640 * (k + 1), 480 * (k + 1));
+        SetRect(&r, 0, 0, w * (k + 1), 480 * (k + 1));
         AdjustWindowRect(&r, WS_OVERLAPPEDWINDOW, FALSE);
         if (r.right - r.left > mi.rcWork.right - mi.rcWork.left || r.bottom - r.top > mi.rcWork.bottom - mi.rcWork.top) break;
     }
-    present_resize(640 * k, 480 * k);
+    present_resize(w * k, 480 * k);
 }
 /* The date as the game changes it, for checking its pace against the Speed
  * menu's (the manual: 6, 3, 1 and 0.5 seconds a day). */
 static float cash(void) { uint32_t c = MEM32(CORP_PLAYER); return c ? *(float*)(uintptr_t)(c + CORP_CASH) : 0; }
+/* All the other corporations' cash together: they play from the first day. */
+static double rivals(void) {
+    double t = 0;
+    uint32_t n = MEM32(CORPS), step = MEM32(CORPS + 4), at = MEM32(CORPS + 13);
+    for (uint32_t i = 0; at && i < n && i < 64; i++) {
+        uint32_t c = MEM32(at + i * step);
+        if (c && c != MEM32(CORP_PLAYER)) t += *(float*)(uintptr_t)(c + CORP_CASH);
+    }
+    return t;
+}
 static void day_log(void) {
     static uint32_t last;
     uint32_t d = MEM32(GAME_DATE);
-    if (d != last) say("[day] %.3f s: day %u, %d ms a day, cash %.0f\n", secs(), d, (int)MEM32(GAME_DELAY), cash());
+    if (d != last) say("[day] %.3f s: day %u, %d ms a day, cash %.0f, rivals %.0f\n", secs(), d, (int)MEM32(GAME_DELAY), cash(), rivals());
     last = d;
 }
 /* "Fastest" has no delay: it is as fast as the PC goes, and that is

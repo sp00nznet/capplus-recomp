@@ -113,7 +113,8 @@ $need = @(@('the multi-module loader (modules32)', 'runtime\native32\modules32.c
           @('the presenter (runtime/present)', 'cmake\pcrecomp_present.cmake', 'pcrecomp_present'),
           @('CD audio for Win32 games (mcicd32)', 'runtime\native32\mcicd32.c', 'native32_cdaudio'),
           @('the Mute of a title of its own (native32_session_mute)', 'runtime\native32\native32.h', 'native32_session_mute'),
-          @('the controller as the mouse in the game''s own window', 'runtime\present\present_win.c', 'adopted_mouse'))
+          @('the controller as the mouse in the game''s own window', 'runtime\present\present_win.c', 'adopted_mouse'),
+          @('the import a tail jump calls (#361)', 'runtime\recomp32\recomp_types.h', '_fn = recomp_resolve(_va); }'))
 function Missing { @($need | Where-Object {
   $f = Join-Path $Toolkit $_[1]
   -not ((Test-Path $f) -and (Select-String -Path $f -Pattern $_[2] -SimpleMatch -Quiet)) } | ForEach-Object { $_[0] }) }
