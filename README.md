@@ -12,8 +12,8 @@ own CD audio, played from its image. No emulator, and the binary is not patched.
 
 **In game.** The tutorial with its speech, new games, scenarios, the map
 editor, stores, farms and factories, the stock market, reports, saving, loading and quitting work, and the days
-pass at the speeds the manual gives. It was played by script so far, not by
-hand. See **[docs/STATUS.md](docs/STATUS.md)** for what was measured and what
+pass at the speeds the manual gives. It was played by script so far, on our
+test machines, not by hand, and nobody has listened to it. See **[docs/STATUS.md](docs/STATUS.md)** for what was measured and what
 was not tried.
 
 | Module | Base | Functions | What it is |
@@ -99,6 +99,11 @@ F10 turns it off or opens `controller.ini`, where each button can be changed.
 For testing, `--headless` runs on a desktop of its own, `--script FILE` plays a
 list of clicks and keys, and `--log` prints the days, the cash and the sound
 ([docs/STATUS.md](docs/STATUS.md#running-it)). `--help` lists the rest.
+
+## Contributors
+
+See [CONTRIBUTORS.md](CONTRIBUTORS.md) for who did what, and
+[CONTRIBUTING.md](CONTRIBUTING.md) before you send something.
 
 ## License
 

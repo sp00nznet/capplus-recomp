@@ -1,5 +1,5 @@
 /*
- * softdd: a software DirectDraw for the lifted game, from simtunes-recomp's.
+ * softdd: a software DirectDraw for the lifted game.
  *
  * The game asks for exclusive fullscreen 640x480x8. Real
  * DirectDraw would change the desktop's display mode, which modern Windows

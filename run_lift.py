@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Capitalism Plus lift driver: work/<module>.functions.json -> src/recomp/gen/.
 
-Drives pcrecomp's shared `tools/lift/generate.py` + `lift32`, as simtunes-recomp
-does. The game is one program, lifted into src/recomp/gen/CAPWIN/. Every vtable
+Drives pcrecomp's shared `tools/lift/generate.py` + `lift32`.
+The game is one program, lifted into src/recomp/gen/CAPWIN/. Every vtable
 slot RTTI names goes in as an entry (work/<module>.seeds.json).
 
     py -3 run_lift.py

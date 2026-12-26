@@ -17,7 +17,7 @@ softdd's surface, except the one of fullscreen.
 | Wider map | `--wide`: 15 columns of the city instead of 9, drawn by the game (below) |
 | Controller | The stick is the pointer; tried with a stand-in for the Xbox driver (below) |
 | Lift | 5,246 functions, 0 errors, 0 unimplemented instructions, 53 files |
-| Build | netlab farm, clang-cl /O1, 24 s cold |
+| Build | clang-cl /O1, 24 s cold |
 
 ![Main menu](img/main-menu.png) ![The tutorial](img/tutorial.png)
 
