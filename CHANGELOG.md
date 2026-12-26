@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## [0.1.0] - 2026-12-25
 
 - 2026-12-23: first lift. `CAPWIN.EXE` (Windows, April 1997): 5,246 functions,
   0 lift errors, 0 unresolved imports, built at /O1.
